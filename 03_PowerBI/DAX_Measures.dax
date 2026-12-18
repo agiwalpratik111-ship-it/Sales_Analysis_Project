@@ -1,0 +1,59 @@
+// =====================  DATE TABLE (Modeling > New table)  =====================
+Date =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( YEAR ( MIN ( Sales[Order Date] ) ), 1, 1 ), DATE ( YEAR ( MAX ( Sales[Order Date] ) ), 12, 31 ) ),
+    "Year", YEAR ( [Date] ),
+    "Quarter", "Q" & ROUNDUP ( MONTH ( [Date] ) / 3, 0 ),
+    "Month No", MONTH ( [Date] ),
+    "Month", FORMAT ( [Date], "mmm" ),
+    "Month Year", FORMAT ( [Date], "mmm yyyy" ),
+    "Month Start", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 )
+)
+// Then: Table tools > Mark as date table (column Date); Sort Month by Month No; Sort Month Year by Month Start.
+// Relationship: Date[Date] (1) --> Sales[Order Date] (*), single direction.
+
+// =====================  CORE MEASURES  =====================
+Total Sales = SUM ( Sales[Sales Amount] )
+
+Total Profit = SUM ( Sales[Profit] )
+
+Total Orders = DISTINCTCOUNT ( Sales[Order ID] )
+
+Total Quantity = SUM ( Sales[Quantity] )
+
+Profit Margin % = DIVIDE ( [Total Profit], [Total Sales] )
+
+Avg Order Value = DIVIDE ( [Total Sales], [Total Orders] )
+
+// =====================  TIME INTELLIGENCE  =====================
+Previous Month Sales =
+CALCULATE ( [Total Sales], DATEADD ( 'Date'[Date], -1, MONTH ) )
+
+MoM Growth % =
+DIVIDE ( [Total Sales] - [Previous Month Sales], [Previous Month Sales] )
+
+YTD Sales =
+TOTALYTD ( [Total Sales], 'Date'[Date] )
+
+Sales Previous Year =
+CALCULATE ( [Total Sales], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+
+// KPI card "Sales Growth %": year-over-year; returns BLANK when the selection spans more than ~1 year,
+// because comparing a 3-year selection with "last year" would be misleading.
+Sales Growth % =
+VAR DaysSelected = DATEDIFF ( MIN ( 'Date'[Date] ), MAX ( 'Date'[Date] ), DAY )
+RETURN
+    IF (
+        DaysSelected > 366,
+        BLANK (),
+        DIVIDE ( [Total Sales] - [Sales Previous Year], [Sales Previous Year] )
+    )
+
+// =====================  EXTRA MEASURES (used for insights / tooltips)  =====================
+Loss Making Orders =
+CALCULATE ( [Total Orders], Sales[Profit] < 0 )
+
+Avg Discount % = AVERAGE ( Sales[Discount] )
+
+Sales % of Total =
+DIVIDE ( [Total Sales], CALCULATE ( [Total Sales], ALLSELECTED () ) )

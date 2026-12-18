@@ -1,0 +1,18 @@
+// Power BI > Home > Transform data > New Source > Blank Query > Advanced Editor > paste this. Name the query: Sales
+// Change the file path to where YOU saved Cleaned_Sales_Dataset.csv
+let
+    Source   = Csv.Document(File.Contents("C:\\SalesProject\\01_Data\\Cleaned_Sales_Dataset.csv"),
+                 [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Typed    = Table.TransformColumnTypes(Promoted, {
+                 {"Order ID", type text}, {"Order Date", type date}, {"Product Name", type text},
+                 {"Product Category", type text}, {"Sub-Category", type text}, {"Region", type text},
+                 {"State", type text}, {"Customer Name", type text}, {"Segment", type text},
+                 {"Quantity", Int64.Type}, {"Unit Price", Currency.Type}, {"Discount", type number},
+                 {"Sales Amount", Currency.Type}, {"Profit", Currency.Type}, {"Profit Imputed", type text}}, "en-US"),
+    // helps the Map visual place Indian states correctly
+    AddCountry = Table.AddColumn(Typed, "Country", each "India", type text),
+    // Profit Status is handy for colouring Profit vs Sales visuals
+    AddStatus  = Table.AddColumn(AddCountry, "Profit Status", each if [Profit] < 0 then "Loss" else "Profit", type text)
+in
+    AddStatus
